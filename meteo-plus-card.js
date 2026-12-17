@@ -1,5 +1,5 @@
-/*! Meteo+ card per Home Assistant — https://github.com/alfazulu77/meteo-plus-card
- *  Dati: Open-Meteo.com (CC BY 4.0), nessuna chiave necessaria. */
+/*! Meteo+ card per Home Assistant / for Home Assistant — https://github.com/alfazulu77/meteo-plus-card
+ *  Dati / Data: Open-Meteo.com (CC BY 4.0), nessuna chiave / no API key. */
 (() => {
 'use strict';
 const WMO = {
@@ -232,31 +232,90 @@ function makeFX(cv, host) {
 /* ================================================================
  *  Meteo+ card — riquadro meteo per le plance di Home Assistant
  * ================================================================ */
-const CARD_VERSION = '1.0.0';
+const CARD_VERSION = '1.1.0';
 
-const MODELS = [
-  ['best_match', 'Automatico (consigliato)'],
-  ['italia_meteo_arpae_icon_2i', 'ItaliaMeteo ARPAE (Italia, 2 km)'],
+/* ---------- Lingua / Language ---------- */
+let LANG = (navigator.language || 'it').toLowerCase().startsWith('it') ? 'it' : 'en';
+function setLang(l) { LANG = String(l || '').toLowerCase().startsWith('it') ? 'it' : 'en'; }
+function curLang() {
+  try { const h = document.querySelector('home-assistant'); if (h && h.hass && h.hass.language) setLang(h.hass.language); } catch (e) {}
+  return LANG;
+}
+const STR = {
+  it: {
+    auto: 'Automatico', rec: ' (consigliato)', loading: 'Caricamento del meteo…', fail: 'Impossibile scaricare il meteo',
+    next24: 'Prossime 24 ore', now: 'Ora', nextDays: n => `Prossimi ${n} giorni`, today: 'Oggi',
+    rain: 'Pioggia', wind: 'Vento', uvmax: 'UV max', sunrise: 'Alba', sunset: 'Tramonto',
+    feels: 'Percepita', hum: 'Umidità', from: 'Da', gusts: 'raffiche', uv: 'UV', rainToday: 'Pioggia oggi', chance: 'Probabilità',
+    press: 'Pressione', vis: 'Visibilità', sun: 'Sole', air: 'Aria', updated: 'Aggiornato alle', offline: 'Offline', kn: 'nodi',
+    dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
+    uvT: ['Basso', 'Moderato', 'Alto', 'Molto alto', 'Estremo'],
+    aqiT: ['Buona', 'Discreta', 'Moderata', 'Scadente', 'Molto scadente', 'Pessima'],
+    locale: 'it-IT', italy: 'Italia', swiss: 'MeteoSvizzera', japan: 'JMA Giappone',
+    desc: 'Meteo attuale, prossime ore e giorni, con sfondo e animazioni che seguono il tempo (Open-Meteo, senza chiave).',
+    labels: {
+      name: 'Nome della località (facoltativo)', model: 'Fornitore meteo',
+      latitude: 'Latitudine (vuoto = casa)', longitude: 'Longitudine (vuoto = casa)',
+      temperature_unit: 'Temperatura', wind_unit: 'Vento',
+      animations: 'Animazioni meteo', dynamic_background: 'Sfondo dinamico',
+      show_hourly: 'Prossime 24 ore', show_daily: 'Prossimi giorni', show_details: 'Dettagli',
+      show_air_quality: 'Qualità dell’aria', days: 'Numero di giorni', refresh_minutes: 'Aggiorna ogni'
+    }
+  },
+  en: {
+    auto: 'Auto', rec: ' (recommended)', loading: 'Loading weather…', fail: 'Could not download the weather',
+    next24: 'Next 24 hours', now: 'Now', nextDays: n => `Next ${n} days`, today: 'Today',
+    rain: 'Rain', wind: 'Wind', uvmax: 'UV max', sunrise: 'Sunrise', sunset: 'Sunset',
+    feels: 'Feels like', hum: 'Humidity', from: 'From', gusts: 'gusts', uv: 'UV', rainToday: 'Rain today', chance: 'Chance',
+    press: 'Pressure', vis: 'Visibility', sun: 'Sun', air: 'Air', updated: 'Updated at', offline: 'Offline', kn: 'kn',
+    dirs: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+    uvT: ['Low', 'Moderate', 'High', 'Very high', 'Extreme'],
+    aqiT: ['Good', 'Fair', 'Moderate', 'Poor', 'Very poor', 'Extremely poor'],
+    locale: 'en-GB', italy: 'Italy', swiss: 'MeteoSwiss', japan: 'JMA Japan',
+    desc: 'Current weather, next hours and days, with a background and animations that follow the weather (Open-Meteo, no key).',
+    labels: {
+      name: 'Location name (optional)', model: 'Weather provider',
+      latitude: 'Latitude (empty = home)', longitude: 'Longitude (empty = home)',
+      temperature_unit: 'Temperature', wind_unit: 'Wind',
+      animations: 'Weather animations', dynamic_background: 'Dynamic background',
+      show_hourly: 'Next 24 hours', show_daily: 'Coming days', show_details: 'Details',
+      show_air_quality: 'Air quality', days: 'Number of days', refresh_minutes: 'Refresh every'
+    }
+  }
+};
+const L = () => STR[LANG];
+const WMO_EN = {
+  0: 'Clear sky', 1: 'Mainly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Fog', 48: 'Rime fog',
+  51: 'Light drizzle', 53: 'Drizzle', 55: 'Dense drizzle', 56: 'Freezing drizzle', 57: 'Dense freezing drizzle',
+  61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Heavy freezing rain',
+  71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains',
+  80: 'Light showers', 81: 'Showers', 82: 'Violent showers', 85: 'Snow showers', 86: 'Heavy snow showers',
+  95: 'Thunderstorm', 96: 'Thunderstorm with hail', 99: 'Thunderstorm with heavy hail'
+};
+const tDesc = c => LANG === 'it' ? wDesc(c) : (WMO_EN[c] || '—');
+
+const MODELS_F = () => [
+  ['best_match', L().auto + L().rec],
+  ['italia_meteo_arpae_icon_2i', `ItaliaMeteo ARPAE (${L().italy}, 2 km)`],
   ['ecmwf_ifs025', 'ECMWF'],
   ['icon_seamless', 'DWD ICON'],
-  ['meteoswiss_icon_seamless', 'MeteoSvizzera'],
+  ['meteoswiss_icon_seamless', L().swiss],
   ['meteofrance_seamless', 'Météo-France'],
   ['ukmo_seamless', 'UK Met Office'],
   ['metno_seamless', 'MET Norway'],
   ['gfs_seamless', 'NOAA GFS'],
   ['gem_seamless', 'GEM Canada'],
-  ['jma_seamless', 'JMA Giappone']
+  ['jma_seamless', L().japan]
 ];
-const modelName = id => ((MODELS.find(m => m[0] === id) || MODELS[0])[1]).replace(' (consigliato)', '');
+const modelName = id => { const M = MODELS_F(); return ((M.find(m => m[0] === id) || M[0])[1]).replace(L().rec, ''); };
 const ok = x => x !== null && x !== undefined && !Number.isNaN(x);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
-const dirTxt = d => DIRS[Math.round(d / 45) % 8];
-const uvTxt = u => u < 3 ? 'Basso' : u < 6 ? 'Moderato' : u < 8 ? 'Alto' : u < 11 ? 'Molto alto' : 'Estremo';
-const aqiTxt = a => a <= 20 ? 'Buona' : a <= 40 ? 'Discreta' : a <= 60 ? 'Moderata' : a <= 80 ? 'Scadente' : a <= 100 ? 'Molto scadente' : 'Pessima';
+const dirTxt = d => L().dirs[Math.round(d / 45) % 8];
+const uvTxt = u => L().uvT[u < 3 ? 0 : u < 6 ? 1 : u < 8 ? 2 : u < 11 ? 3 : 4];
+const aqiTxt = a => L().aqiT[a <= 20 ? 0 : a <= 40 ? 1 : a <= 60 ? 2 : a <= 80 ? 3 : a <= 100 ? 4 : 5];
 const hm = s => s ? s.slice(11, 16) : '--:--';
 const pDate = s => { const [d, t = '00:00'] = s.split('T'); const [y, m, g] = d.split('-').map(Number); const [hh, mm] = t.split(':').map(Number); return new Date(y, m - 1, g, hh, mm); };
-const dec = (n, d = 1) => n.toFixed(d).replace('.', ',');
+const dec = (n, d = 1) => LANG === 'it' ? n.toFixed(d).replace('.', ',') : n.toFixed(d);
 
 function normalize(w, model) {
   if (!w || !model || model === 'best_match') return w;
@@ -329,6 +388,8 @@ class MeteoPlusCard extends HTMLElement {
   static getStubConfig() { return {}; }
 
   static getConfigForm() {
+    curLang();
+    const MODELS = MODELS_F();
     return {
       schema: [
         { name: 'name', selector: { text: {} } },
@@ -339,7 +400,7 @@ class MeteoPlusCard extends HTMLElement {
         ] },
         { type: 'grid', name: '', schema: [
           { name: 'temperature_unit', selector: { select: { options: [{ value: 'c', label: '°C' }, { value: 'f', label: '°F' }] } } },
-          { name: 'wind_unit', selector: { select: { options: [{ value: 'kmh', label: 'km/h' }, { value: 'ms', label: 'm/s' }, { value: 'kn', label: 'nodi' }] } } }
+          { name: 'wind_unit', selector: { select: { options: [{ value: 'kmh', label: 'km/h' }, { value: 'ms', label: 'm/s' }, { value: 'kn', label: L().kn }] } } }
         ] },
         { type: 'grid', name: '', schema: [
           { name: 'animations', selector: { boolean: {} } },
@@ -352,14 +413,7 @@ class MeteoPlusCard extends HTMLElement {
         { name: 'days', selector: { number: { min: 1, max: 7, mode: 'slider' } } },
         { name: 'refresh_minutes', selector: { number: { min: 5, max: 120, step: 5, mode: 'box', unit_of_measurement: 'min' } } }
       ],
-      computeLabel: s => ({
-        name: 'Nome della località (facoltativo)', model: 'Fornitore meteo',
-        latitude: 'Latitudine (vuoto = casa)', longitude: 'Longitudine (vuoto = casa)',
-        temperature_unit: 'Temperatura', wind_unit: 'Vento',
-        animations: 'Animazioni meteo', dynamic_background: 'Sfondo dinamico',
-        show_hourly: 'Prossime 24 ore', show_daily: 'Prossimi giorni', show_details: 'Dettagli',
-        show_air_quality: 'Qualità dell’aria', days: 'Numero di giorni', refresh_minutes: 'Aggiorna ogni'
-      }[s.name])
+      computeLabel: s => L().labels[s.name]
     };
   }
 
@@ -369,13 +423,16 @@ class MeteoPlusCard extends HTMLElement {
       show_hourly: true, show_daily: true, show_details: true, show_air_quality: true,
       days: 7, refresh_minutes: 15
     }, config || {});
-    if (this._data && this._root) this._render();
-    if (this._hass) this._load(false);
+    this._key = null;
+    if (this._hass) this._load(true);
   }
 
   set hass(h) {
     const first = !this._hass;
+    const lang = h && (h.locale && h.locale.language || h.language);
+    const changed = lang && lang !== this._lang;
     this._hass = h;
+    if (changed) { this._lang = lang; setLang(lang); if (!first && this._data) this._render(); }
     if (first) this._load(false);
   }
 
@@ -424,6 +481,7 @@ class MeteoPlusCard extends HTMLElement {
     if (cached && (!this._data || this._key !== key)) { this._key = key; this._data = cached; this._render(); }
     const maxAge = Math.max(5, +this._config.refresh_minutes || 15) * 60000 - 30000;
     if (cached && !force && Date.now() - cached.t < maxAge) return;
+    if (!force && cached && this._key === key && Date.now() - cached.t < maxAge) return;
 
     const base = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon +
       '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility,dew_point_2m' +
@@ -446,7 +504,7 @@ class MeteoPlusCard extends HTMLElement {
       try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {}
       this._key = key; this._data = o; this._err = null;
     } catch (e) {
-      this._err = this._data ? 'offline' : 'Impossibile scaricare il meteo';
+      this._err = this._data ? 'offline' : 'fail';
     }
     this._render();
   }
@@ -457,7 +515,7 @@ class MeteoPlusCard extends HTMLElement {
     if (!ok(k)) return ['—', ''];
     const u = this._config.wind_unit;
     if (u === 'ms') return [dec(k / 3.6), 'm/s'];
-    if (u === 'kn') return [Math.round(k / 1.852), 'nodi'];
+    if (u === 'kn') return [Math.round(k / 1.852), L().kn];
     return [Math.round(k), 'km/h'];
   }
 
@@ -476,10 +534,10 @@ class MeteoPlusCard extends HTMLElement {
 
   _render() {
     this._shell();
-    const cfg = this._config;
+    const cfg = this._config, S = L();
     if (!this._data) {
       this._bg.style.background = 'linear-gradient(180deg,#2b7de9,#8cc6ff)';
-      this._wrap.innerHTML = `<div class="msg">${this._err ? '⚠️ ' + esc(this._err) : 'Caricamento del meteo…'}</div>`;
+      this._wrap.innerHTML = `<div class="msg">${this._err ? '⚠️ ' + S.fail : S.loading}</div>`;
       return;
     }
     const o = this._data, w = o.w, c = w.current, d = w.daily, h = w.hourly;
@@ -490,7 +548,7 @@ class MeteoPlusCard extends HTMLElement {
 
     const T = x => this._T(x);
     let html = `<div class="hero"><div class="l"><div class="place">${esc(this._loc().name)}</div>
-      <div class="cond">${wDesc(code)}</div>
+      <div class="cond">${tDesc(code)}</div>
       <div class="hl">Max ${T(d.temperature_2m_max[0])} · Min ${T(d.temperature_2m_min[0])}</div></div>
       <div class="ico">${wIcon(code, day)}</div><div class="temp">${T(c.temperature_2m)}</div></div>`;
 
@@ -501,10 +559,10 @@ class MeteoPlusCard extends HTMLElement {
       for (let i = idx; i < Math.min(idx + 25, h.time.length); i++) {
         if (i !== idx && !ok(h.temperature_2m[i])) continue;
         const p = hp[i];
-        hh += `<div class="h"><span>${i === idx ? 'Ora' : h.time[i].slice(11, 13)}</span><span class="e">${wIcon(h.weather_code[i], h.is_day[i] === 1)}</span>
+        hh += `<div class="h"><span>${i === idx ? S.now : h.time[i].slice(11, 13)}</span><span class="e">${wIcon(h.weather_code[i], h.is_day[i] === 1)}</span>
           <span class="p">${p >= 20 ? p + '%' : ''}</span><b>${T(i === idx ? c.temperature_2m : h.temperature_2m[i])}</b></div>`;
       }
-      html += `<div class="box"><div class="ct">🕒 Prossime 24 ore</div><div class="hs">${hh}</div></div>`;
+      html += `<div class="box"><div class="ct">🕒 ${S.next24}</div><div class="hs">${hh}</div></div>`;
     }
 
     const dP = d.precipitation_probability_max || [], dS = d.precipitation_sum || [], dW = d.wind_speed_10m_max || [], dWd = d.wind_direction_10m_dominant || [], dU = d.uv_index_max || [];
@@ -516,16 +574,16 @@ class MeteoPlusCard extends HTMLElement {
       let dd = '';
       for (const i of days) {
         const mn = d.temperature_2m_min[i], mx = d.temperature_2m_max[i], p = dP[i];
-        const name = i === 0 ? 'Oggi' : pDate(d.time[i]).toLocaleDateString('it-IT', { weekday: 'short' }).replace('.', '');
+        const name = i === 0 ? S.today : pDate(d.time[i]).toLocaleDateString(S.locale, { weekday: 'short' }).replace('.', '');
         const [ws, wu] = this._W(dW[i]);
         dd += `<div class="row"><span class="dn">${name}</span><span class="de">${wIcon(d.weather_code[i])}${p >= 20 ? `<i>${p}%</i>` : ''}</span>
           <span class="mn">${T(mn)}</span><span class="bar"><span style="left:${(mn - lo) / span * 100}%;width:${Math.max((mx - mn) / span * 100, 4)}%"></span></span>
           <span class="mx">${T(mx)}</span></div>
-          <div class="dd"><div>${wDesc(d.weather_code[i])}</div><div>Pioggia <b>${dec(dS[i] || 0)} mm</b>${ok(p) ? ` (${p}%)` : ''}</div>
-          <div>Vento <b>${ws} ${wu}</b> ${ok(dWd[i]) ? dirTxt(dWd[i]) : ''}</div><div>UV max <b>${ok(dU[i]) ? Math.round(dU[i]) : '—'}</b></div>
-          <div>Alba <b>${hm(d.sunrise[i])}</b></div><div>Tramonto <b>${hm(d.sunset[i])}</b></div></div>`;
+          <div class="dd"><div>${tDesc(d.weather_code[i])}</div><div>${S.rain} <b>${dec(dS[i] || 0)} mm</b>${ok(p) ? ` (${p}%)` : ''}</div>
+          <div>${S.wind} <b>${ws} ${wu}</b> ${ok(dWd[i]) ? dirTxt(dWd[i]) : ''}</div><div>${S.uvmax} <b>${ok(dU[i]) ? Math.round(dU[i]) : '—'}</b></div>
+          <div>${S.sunrise} <b>${hm(d.sunrise[i])}</b></div><div>${S.sunset} <b>${hm(d.sunset[i])}</b></div></div>`;
       }
-      html += `<div class="box"><div class="ct">📅 Prossimi ${days.length} giorni</div>${dd}</div>`;
+      html += `<div class="box"><div class="ct">📅 ${S.nextDays(days.length)}</div>${dd}</div>`;
     }
 
     if (cfg.show_details) {
@@ -535,18 +593,18 @@ class MeteoPlusCard extends HTMLElement {
       const vis = ok(c.visibility) ? c.visibility : null;
       const aqi = o.a && o.a.current ? o.a.current.european_aqi : null;
       let t = '';
-      t += tile('🌡️ Percepita', T(ok(c.apparent_temperature) ? c.apparent_temperature : c.temperature_2m), 'Umidità ' + (ok(c.relative_humidity_2m) ? Math.round(c.relative_humidity_2m) + '%' : '—'));
-      t += tile('💨 Vento', ok(c.wind_speed_10m) ? `${wv}<small>${wu}</small>` : '—', ok(c.wind_speed_10m) ? `Da ${dirTxt(c.wind_direction_10m || 0)}${ok(c.wind_gusts_10m) ? ` · raffiche ${gv}` : ''}` : '');
-      t += tile('☀️ UV', uv === null ? '—' : Math.round(uv), uv === null ? '' : uvTxt(uv));
-      t += tile('🌧️ Pioggia oggi', dec(dS[0] || 0) + '<small>mm</small>', ok(dP[0]) ? `Probabilità ${dP[0]}%` : '');
-      t += tile('🧭 Pressione', ok(c.pressure_msl) ? Math.round(c.pressure_msl) + '<small>hPa</small>' : '—', ok(c.visibility) ? `Visibilità ${vis >= 10000 ? Math.round(vis / 1000) : dec(vis / 1000)} km` : '');
-      t += tile('🌅 Sole', hm(d.sunrise[0]), 'Tramonto ' + hm(d.sunset[0]));
-      if (cfg.show_air_quality && aqi != null) t += tile('🍃 Aria', Math.round(aqi), aqiTxt(aqi));
+      t += tile('🌡️ ' + S.feels, T(ok(c.apparent_temperature) ? c.apparent_temperature : c.temperature_2m), S.hum + ' ' + (ok(c.relative_humidity_2m) ? Math.round(c.relative_humidity_2m) + '%' : '—'));
+      t += tile('💨 ' + S.wind, ok(c.wind_speed_10m) ? `${wv}<small>${wu}</small>` : '—', ok(c.wind_speed_10m) ? `${S.from} ${dirTxt(c.wind_direction_10m || 0)}${ok(c.wind_gusts_10m) ? ` · ${S.gusts} ${gv}` : ''}` : '');
+      t += tile('☀️ ' + S.uv, uv === null ? '—' : Math.round(uv), uv === null ? '' : uvTxt(uv));
+      t += tile('🌧️ ' + S.rainToday, dec(dS[0] || 0) + '<small>mm</small>', ok(dP[0]) ? `${S.chance} ${dP[0]}%` : '');
+      t += tile('🧭 ' + S.press, ok(c.pressure_msl) ? Math.round(c.pressure_msl) + '<small>hPa</small>' : '—', ok(c.visibility) ? `${S.vis} ${vis >= 10000 ? Math.round(vis / 1000) : dec(vis / 1000)} km` : '');
+      t += tile('🌅 ' + S.sun, hm(d.sunrise[0]), S.sunset + ' ' + hm(d.sunset[0]));
+      if (cfg.show_air_quality && aqi != null) t += tile('🍃 ' + S.air, Math.round(aqi), aqiTxt(aqi));
       html += `<div class="grid">${t}</div>`;
     }
 
-    const upd = new Date(o.t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-    html += `<div class="foot">${this._err === 'offline' ? '⚠️ Offline · ' : ''}Aggiornato alle ${upd} · ${o.fb ? 'Automatico' : modelName(cfg.model)} · Open-Meteo</div>`;
+    const upd = new Date(o.t).toLocaleTimeString(S.locale, { hour: '2-digit', minute: '2-digit' });
+    html += `<div class="foot">${this._err === 'offline' ? '⚠️ ' + S.offline + ' · ' : ''}${S.updated} ${upd} · ${o.fb ? S.auto : modelName(cfg.model)} · Open-Meteo</div>`;
     this._wrap.innerHTML = html;
   }
 }
@@ -557,7 +615,7 @@ if (!window.customCards.some(c => c.type === 'meteo-plus-card')) {
   window.customCards.push({
     type: 'meteo-plus-card',
     name: 'Meteo+',
-    description: 'Meteo attuale, prossime ore e giorni, con sfondo e animazioni che seguono il tempo (Open-Meteo, senza chiave).',
+    description: (curLang(), L().desc),
     preview: true,
     documentationURL: 'https://github.com/alfazulu77/meteo-plus-card'
   });

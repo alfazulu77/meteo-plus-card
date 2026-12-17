@@ -28,6 +28,7 @@ I dati arrivano da [Open-Meteo](https://open-meteo.com): sono gratuiti e **non s
 - 🏠 **Posizione**: se non la imposti, usa quella di casa configurata in Home Assistant.
 - ⚙️ **Editor visuale**: tutte le opzioni si impostano senza scrivere YAML.
 - 📴 **Funziona anche offline**: mostra gli ultimi dati scaricati.
+- 🌐 **Italiano e inglese**: la lingua segue quella del tuo profilo di Home Assistant.
 
 ![Animazioni](images/animations.jpg)
 
@@ -48,13 +49,13 @@ Con HACS ricevi gli aggiornamenti in automatico.
 1. Scarica il file [`meteo-plus-card.js`](meteo-plus-card.js). Lo trovi anche nelle [Releases](../../releases).
 2. Copialo nella cartella **`/config/www/`** di Home Assistant, per esempio con *File editor*, *Studio Code Server* o *Samba*. Se la cartella `www` non esiste, creala e riavvia Home Assistant.
 3. Vai su **Impostazioni → Plance → ⋮ (in alto a destra) → Risorse → Aggiungi risorsa**:
-   - **URL:** `/local/meteo-plus-card.js?v=1.0.0`
+   - **URL:** `/local/meteo-plus-card.js?v=1.1.0`
    - **Tipo di risorsa:** *Modulo JavaScript*
 
    Se non vedi la voce «Risorse», attiva la **Modalità avanzata** nel tuo profilo utente (in basso a sinistra, sul tuo nome).
 4. **Ricarica la pagina.** Nell'app Home Assistant per telefono vai su *Impostazioni → Companion app → Debug → Reimposta cache del frontend*.
 
-Quando aggiorni manualmente il file, cambia il numero dopo `?v=` nella risorsa (per esempio `?v=1.0.1`), così il browser scarica la nuova versione.
+Quando aggiorni manualmente il file, cambia il numero dopo `?v=` nella risorsa (per esempio `?v=1.1.1`), così il browser scarica la nuova versione.
 
 ### Aggiungere la card a una plancia
 
@@ -142,11 +143,13 @@ days: 3
 - **«Impossibile scaricare il meteo»**: il dispositivo che mostra la plancia deve poter raggiungere `api.open-meteo.com`. I dati vengono scaricati dal browser, non dal server di Home Assistant.
 - **Mancano alcuni giorni**: con ItaliaMeteo ARPAE è normale, perché prevede solo 2-3 giorni.
 
-> L'interfaccia della card è in italiano.
+> 🌐 **Lingua:** la card è in italiano se Home Assistant è in italiano, altrimenti in inglese. Si adatta da sola alla lingua del tuo profilo.
 
 ---
 
 ## 🇬🇧 English
+
+![Meteo+ card in English](images/preview_en.png)
 
 A weather card for **Home Assistant** dashboards, with a background and **animations that follow the real weather**.
 It shows current conditions, the next 24 hours, the coming days and detailed data.
@@ -164,6 +167,7 @@ Data comes from [Open-Meteo](https://open-meteo.com): it is free and **no API ke
 - 🏠 **Location**: if you don't set one, the card uses the home location configured in Home Assistant.
 - ⚙️ **Visual editor**: every option can be set without writing YAML.
 - 📴 **Works offline**: shows the last downloaded data.
+- 🌐 **Italian and English**: the language follows your Home Assistant profile.
 
 ### Installation with HACS (recommended)
 
@@ -182,13 +186,13 @@ HACS keeps the card up to date automatically.
 1. Download [`meteo-plus-card.js`](meteo-plus-card.js). It is also attached to every [Release](../../releases).
 2. Copy it into Home Assistant's **`/config/www/`** folder, for example with *File editor*, *Studio Code Server* or *Samba*. If the `www` folder doesn't exist, create it and restart Home Assistant.
 3. Go to **Settings → Dashboards → ⋮ (top right) → Resources → Add resource**:
-   - **URL:** `/local/meteo-plus-card.js?v=1.0.0`
+   - **URL:** `/local/meteo-plus-card.js?v=1.1.0`
    - **Resource type:** *JavaScript module*
 
    If you don't see "Resources", enable **Advanced mode** in your user profile (bottom left, on your name).
 4. **Reload the page.** In the Home Assistant phone app go to *Settings → Companion app → Debugging → Reset frontend cache*.
 
-When you update the file by hand, change the number after `?v=` in the resource (for example `?v=1.0.1`) so the browser loads the new version.
+When you update the file by hand, change the number after `?v=` in the resource (for example `?v=1.1.1`) so the browser loads the new version.
 
 ### Adding the card to a dashboard
 
@@ -272,10 +276,10 @@ model: ukmo_seamless
 
 - **"Custom element doesn't exist: meteo-plus-card"**: the resource is not loaded. Check the URL and the *JavaScript module* type, then reload the page clearing the cache.
 - **The card doesn't change after an update**: change the `?v=` number in the resource and reload the page.
-- **"Impossibile scaricare il meteo"** (could not download the weather): the device showing the dashboard must be able to reach `api.open-meteo.com`. Data is downloaded by the browser, not by the Home Assistant server.
+- **"Could not download the weather"**: the device showing the dashboard must be able to reach `api.open-meteo.com`. Data is downloaded by the browser, not by the Home Assistant server.
 - **Some days are missing**: this is normal with ItaliaMeteo ARPAE, which only forecasts 2–3 days.
 
-> The card's interface is in Italian.
+> 🌐 **Language:** the card is in Italian when Home Assistant is set to Italian, and in English otherwise. It follows your profile language automatically.
 
 ---
 
